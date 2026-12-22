@@ -29,6 +29,15 @@ public final class BotConfig {
     public final boolean youtubeOauth;
     /** YOUTUBE_OAUTH_REFRESH_TOKEN — 비어 있으면 null. 없으면 기기 인증(device code)을 시작한다. */
     public final String youtubeOauthRefreshToken;
+    /**
+     * YOUTUBE_REMOTE_CIPHER_URL — 원격 yt-cipher 서버 주소. 기본값은 공개 인스턴스(https://cipher.kikkia.dev/).
+     * 비우거나 off/none/false 로 두면 원격 서버 없이 로컬 sig 해독(LocalSignatureCipherManager)을 쓴다.
+     */
+    public final String youtubeRemoteCipherUrl;
+    /** YOUTUBE_REMOTE_CIPHER_PASSWORD — 선택. 비어 있으면 null(공개 서버는 비밀번호 없음). */
+    public final String youtubeRemoteCipherPassword;
+    /** 원격 cipher 서버를 지정하지 않았을 때 쓰는 공개 yt-cipher 인스턴스 (2026-12-23 응답 확인). */
+    public static final String DEFAULT_YOUTUBE_REMOTE_CIPHER_URL = "https://cipher.kikkia.dev/";
 
     public final String neisOfficeCode;
     public final String neisSchoolCode;
@@ -52,6 +61,8 @@ public final class BotConfig {
         this.logLevel = Env.get("LOG_LEVEL", "INFO").toUpperCase();
         this.youtubeOauth = parseFlag(Env.get("YOUTUBE_OAUTH", "false"));
         this.youtubeOauthRefreshToken = Env.raw("YOUTUBE_OAUTH_REFRESH_TOKEN");
+        this.youtubeRemoteCipherUrl = resolveRemoteCipherUrl(Env.raw("YOUTUBE_REMOTE_CIPHER_URL"));
+        this.youtubeRemoteCipherPassword = blankToNull(Env.raw("YOUTUBE_REMOTE_CIPHER_PASSWORD"));
 
         this.neisOfficeCode = Env.get("NEIS_OFFICE_CODE", "K10");
         this.neisSchoolCode = Env.get("NEIS_SCHOOL_CODE", "7812108");
@@ -77,6 +88,33 @@ public final class BotConfig {
         }
         String text = value.trim().toLowerCase(Locale.ROOT);
         return text.equals("true") || text.equals("1") || text.equals("yes") || text.equals("on") || text.equals("y");
+    }
+
+    /**
+     * YOUTUBE_REMOTE_CIPHER_URL 해석.
+     * - 설정 없음 → 기본 공개 인스턴스(DEFAULT_YOUTUBE_REMOTE_CIPHER_URL)
+     * - off / none / false / 0 / disabled → null (원격 cipher 끄고 로컬 sig 해독 사용)
+     * - 그 외 → 입력한 주소
+     */
+    private static String resolveRemoteCipherUrl(String value) {
+        if (value == null || value.trim().isEmpty()) {
+            return DEFAULT_YOUTUBE_REMOTE_CIPHER_URL;
+        }
+        String text = value.trim();
+        String lower = text.toLowerCase(Locale.ROOT);
+        if (lower.equals("off") || lower.equals("none") || lower.equals("false")
+                || lower.equals("0") || lower.equals("no") || lower.equals("disabled")) {
+            return null;
+        }
+        return text;
+    }
+
+    private static String blankToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String text = value.trim();
+        return text.isEmpty() ? null : text;
     }
 
     /** Termux 의 PREFIX 환경변수와 겹치지 않도록 접두사는 BOT_PREFIX 에서만 읽는다. (기본: ?) */

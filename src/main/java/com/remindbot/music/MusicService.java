@@ -11,6 +11,7 @@ import com.sedmelluq.discord.lavaplayer.tools.FriendlyException;
 import com.sedmelluq.discord.lavaplayer.track.AudioPlaylist;
 import com.sedmelluq.discord.lavaplayer.track.AudioTrack;
 import dev.lavalink.youtube.YoutubeAudioSourceManager;
+import dev.lavalink.youtube.YoutubeSourceOptions;
 import dev.lavalink.youtube.clients.AndroidMusicWithThumbnail;
 import dev.lavalink.youtube.clients.AndroidVrWithThumbnail;
 import dev.lavalink.youtube.clients.AndroidWithThumbnail;
@@ -103,6 +104,13 @@ public final class MusicService {
      * `dev.lavalink.youtube:v2:1.18.2` 에 실제로 존재하는 클라이언트만 등록한다.
      * 로그인 없이 쓸 수 있는 오디오 클라이언트를 앞에, 자주 막히는 클라이언트는 뒤에 둔다.
      * 클라이언트는 배열 순서대로 시도되므로 앞쪽이 1순위다.
+     *
+     * sig 해독: youtube-source 1.18.2 의 로컬 추출기(LocalSignatureCipherManager)는
+     * 최신 플레이어 스크립트(player/e03ac44d/player_embed_tcl...)에서
+     * "Must find sig function from script" 로 실패한다. (업스트림도 1.18.2 이후
+     * 로컬 추출기 수정 없이 원격 cipher 서버 사용을 권장)
+     * 따라서 YoutubeSourceOptions.setRemoteCipher(...) 로 원격 yt-cipher 서버를 연결한다.
+     * 기본값은 공개 인스턴스(https://cipher.kikkia.dev/) 이고, YOUTUBE_REMOTE_CIPHER_URL 로 바꾸거나 끌 수 있다.
      */
     private static YoutubeAudioSourceManager createYoutubeSourceManager(BotConfig config) {
         List<Client> clients = new ArrayList<>();
@@ -131,7 +139,21 @@ public final class MusicService {
             clients.add(new Tv());
         }
 
-        YoutubeAudioSourceManager manager = new YoutubeAudioSourceManager(true, clients.toArray(new Client[0]));
+        YoutubeSourceOptions options = new YoutubeSourceOptions()
+                .setAllowSearch(true)
+                .setAllowDirectVideoIds(true)
+                .setAllowDirectPlaylistIds(true);
+        String remoteCipherUrl = config.youtubeRemoteCipherUrl;
+        if (remoteCipherUrl != null && !remoteCipherUrl.isBlank()) {
+            // url, password(없으면 null), userAgent(서버 쪽 지표용 식별자)
+            options.setRemoteCipher(remoteCipherUrl, config.youtubeRemoteCipherPassword,
+                    "remindbot-java/" + config.version());
+            System.out.println("[youtube] 원격 cipher 서버로 sig 를 해독합니다: " + remoteCipherUrl);
+        } else {
+            System.out.println("[youtube] 원격 cipher 서버가 꺼져 있어 로컬 sig 해독(LocalSignatureCipherManager)을 씁니다.");
+        }
+
+        YoutubeAudioSourceManager manager = new YoutubeAudioSourceManager(options, clients.toArray(new Client[0]));
         if (config.youtubeOauth) {
             configureOauth2(manager, config.youtubeOauthRefreshToken);
         }

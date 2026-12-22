@@ -36,6 +36,8 @@
   참고: `AndroidWithThumbnail`(`ANDROID`)은 youtube-source 1.18.2 자체가 시작 시 `ANDROID is broken with no known fix...` WARN 로그를 찍습니다. 그래서 목록 맨 뒤에 두었습니다.
 - SoundCloud 소스(`SoundCloudAudioSourceManager.createDefault()`)가 함께 등록되어 있어 `https://soundcloud.com/...` URL을 바로 재생할 수 있습니다.
   검색어로 `?재생` 했을 때 유튜브가 로그인 확인(`AllClientsFailedException`) 등으로 실패하면 `scsearch:` 로 사운드클라우드에서 자동으로 대신 찾습니다.
+- **sig 해독(원격 cipher 서버 기본 사용)**: youtube-source 1.18.2 의 로컬 추출기(`LocalSignatureCipherManager`)는 최신 유튜브 플레이어 스크립트(`/s/player/e03ac44d/player_embed_tcl.vflset/ko_KR/base.js` 등)에서 `Must find sig function from script` 로 실패합니다. (1.18.2 가 최신 릴리스이고, 이후 스냅샷에도 로컬 추출기 수정은 없이 업스트림이 원격 cipher 서버를 권장)
+  그래서 `YoutubeSourceOptions.setRemoteCipher(url, password, userAgent)` 로 원격 [yt-cipher](https://github.com/kikkia/yt-cipher) 서버에 해독을 맡깁니다. 기본값은 공개 인스턴스 **`https://cipher.kikkia.dev/`** (`YOUTUBE_REMOTE_CIPHER_URL` 로 변경, `off` 로 끄기).
 - 재생 중 오류가 나도 디스코드에는 짧은 한 줄 안내만 보냅니다(2,000자 제한 방지). 자세한 오류 스택은 Termux 로그에서 확인할 수 있습니다.
 
 ---
@@ -166,6 +168,8 @@ Java 판은 Python 판보다 RAM 을 더 씁니다. 8GB RAM 기기(S22+) 기준�
 | `OPUS_LIB_PATH` | 자동 탐색 | libopus 경로 직접 지정 (선택) |
 | `YOUTUBE_OAUTH` | `false` | `true` 면 YouTube OAuth2(`TVHTML5`) 클라이언트를 추가. 유튜브가 `sign in to confirm you're not a bot` 등으로 막을 때만 켬 |
 | `YOUTUBE_OAUTH_REFRESH_TOKEN` | (비움) | OAuth2 리프레시 토큰. 비우면 첫 실행 때 기기 인증(로그에 뜨는 주소·코드)을 하고, 발급된 토큰을 여기에 저장하면 다음부터 자동 인증 |
+| `YOUTUBE_REMOTE_CIPHER_URL` | `https://cipher.kikkia.dev/` | sig 해독을 맡길 원격 yt-cipher 서버 주소. 비우면 공개 인스턴스 사용, `off` 면 원격 서버 없이 로컬 sig 해독 |
+| `YOUTUBE_REMOTE_CIPHER_PASSWORD` | (비움) | 원격 cipher 서버의 `API_TOKEN` (직접 호스팅 서버에 토큰을 걸었을 때만. 공개 서버는 불필요) |
 
 ### YouTube OAuth2 사용법 (선택 · 기본 꺼짐)
 1. `.env` 에 `YOUTUBE_OAUTH=true` 추가 (반드시 **부계정/버너 계정**으로 인증 — 라이브러리도 경고합니다).
@@ -173,6 +177,12 @@ Java 판은 Python 판보다 RAM 을 더 씁니다. 8GB RAM 기기(S22+) 기준�
 3. 그 주소에서 코드를 입력해 인증합니다. 끝나면 로그에 `OAUTH INTEGRATION: Token retrieved successfully ... (<리프레시 토큰>)` 와 `[youtube] ✅ ...` 안내가 나옵니다.
 4. 괄호 안 토큰을 `.env` 의 `YOUTUBE_OAUTH_REFRESH_TOKEN=` 에 붙여넣고 다시 시작하면 기기 인증 없이 `useOauth2(token, false)` 로 동작합니다.
    (토큰이 없거나 만료되면 `[youtube] ⚠️ OAuth2 설정에 실패...` 를 남기고 OAuth 없이 계속 진행합니다. 기본값 `false` 라 설정하지 않으면 아무 것도 바뀌지 않습니다.)
+
+### YouTube sig 해독 (원격 cipher 서버 · 기본 켜짐)
+- OAuth2(`TVHTML5`) 로그인까지 끝났는데도 `Client [TVHTML5] failed: Must find sig function from script: /s/player/e03ac44d/player_embed_tcl.vflset/ko_KR/base.js` 가 나면, youtube-source 1.18.2 의 로컬 sig 추출기가 최신 플레이어 스크립트를 파싱하지 못하는 문제입니다.
+  이 봇은 `build.gradle` 의 `dev.lavalink.youtube:v2:1.18.2` 를 그대로 두고, `YoutubeSourceOptions.setRemoteCipher(...)` 로 원격 yt-cipher 서버에서 sig 를 해독합니다.
+- 기본값은 공개 인스턴스 **`https://cipher.kikkia.dev/`** (비밀번호 없음). `YOUTUBE_REMOTE_CIPHER_URL` 로 다른 서버를 지정하거나 `off` 로 끌 수 있습니다.
+- 봇을 켤 때 Termux 로그에 `[youtube] 원격 cipher 서버로 sig 를 해독합니다: https://cipher.kikkia.dev/` 가 보이면 적용된 것입니다.
 
 런타임 파일: `.bot_status.json` (생존/종료 시각·업데이트 채널) · `.briefing_config.json` (브리핑 설정) · `.shortcuts.json` (단축어) — 모두 `.gitignore` 에 포함됩니다.
 
