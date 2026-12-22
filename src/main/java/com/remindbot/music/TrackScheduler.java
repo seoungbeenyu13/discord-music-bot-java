@@ -146,10 +146,16 @@ public class TrackScheduler extends AudioEventAdapter {
     @Override
     public void onTrackException(AudioPlayer player, AudioTrack track, FriendlyException exception) {
         String title = track == null ? "알 수 없음" : Format.safeTitle(track.getInfo().title, 50);
+        // AllClientsFailedException 같은 긴 스택은 Termux 로그에만 남기고,
+        // 디스코드에는 2,000자 제한에 걸리지 않는 짧은 한 줄 안내만 보낸다.
         String detail = exception == null || exception.getMessage() == null || exception.getMessage().isBlank()
-                ? "" : ": " + exception.getMessage();
+                ? "알 수 없는 오류" : exception.getMessage();
+        System.err.println("[music] **" + title + "** 재생 중 오류: " + detail);
+        if (exception != null) {
+            exception.printStackTrace();
+        }
         service.notifyChannel(manager,
-                "⚠️ **" + title + "** 을(를) 재생하지 못했어요" + detail);
+                "⚠️ **" + title + "** 재생 중 오류가 생겨 다음 곡으로 넘어갈게요. (자세한 내용은 Termux 로그 확인)");
     }
 
     @Override

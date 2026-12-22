@@ -6,6 +6,7 @@ import com.sedmelluq.discord.lavaplayer.player.AudioPlayerManager;
 import com.sedmelluq.discord.lavaplayer.player.DefaultAudioPlayerManager;
 import com.sedmelluq.discord.lavaplayer.source.http.HttpAudioSourceManager;
 import com.sedmelluq.discord.lavaplayer.source.local.LocalAudioSourceManager;
+import com.sedmelluq.discord.lavaplayer.source.soundcloud.SoundCloudAudioSourceManager;
 import com.sedmelluq.discord.lavaplayer.tools.FriendlyException;
 import com.sedmelluq.discord.lavaplayer.track.AudioPlaylist;
 import com.sedmelluq.discord.lavaplayer.track.AudioTrack;
@@ -91,6 +92,8 @@ public final class MusicService {
         this.youtube = createYoutubeSourceManager(config);
         this.youtube.setPlaylistPageCount(1);
         pm.registerSourceManager(this.youtube);
+        // SoundCloud — 유튜브가 로그인 확인으로 막혔을 때를 위한 대체 재생원 (비로그인 검색·재생)
+        pm.registerSourceManager(SoundCloudAudioSourceManager.createDefault());
         pm.registerSourceManager(new HttpAudioSourceManager());
         pm.registerSourceManager(new LocalAudioSourceManager());
         this.playerManager = pm;
@@ -277,22 +280,27 @@ public final class MusicService {
                 || query.startsWith("https://")
                 || query.startsWith("www.")
                 || query.contains("youtube.com")
-                || query.contains("youtu.be");
+                || query.contains("youtu.be")
+                || query.contains("soundcloud.com");
     }
 
     /** 유튜브 URL/검색어를 Lavaplayer 로 불러 대기열에 넣는다. 결과는 콜백으로 알려 준다. */
     public void loadAndQueue(GuildMusicManager mgr, String rawQuery, String requesterName, LoadCallback callback) {
         String query = rawQuery == null ? "" : rawQuery.strip();
         if (query.isEmpty()) {
-            callback.onError("검색어나 유튜브 URL을 입력해 주세요.");
+            callback.onError("검색어나 유튜브·사운드클라우드 URL을 입력해 주세요.");
             return;
         }
-        String identifier;
-        if (looksLikeUrl(query) || query.startsWith("ytsearch")) {
-            identifier = query;
-        } else {
-            identifier = "ytsearch:" + query;
+        if (looksLikeUrl(query) || query.startsWith("ytsearch") || query.startsWith("scsearch")) {
+            loadIdentifier(mgr, query, requesterName, callback, null);
+            return;
         }
+        // 검색어는 유튜브로 먼저 찾고, 유튜브가 로그인 확인 등으로 막히면 사운드클라우드로 자동 폴백한다.
+        loadIdentifier(mgr, "ytsearch:" + query, requesterName, callback, query);
+    }
+
+    private void loadIdentifier(GuildMusicManager mgr, String identifier, String requesterName,
+                                LoadCallback callback, String soundCloudFallbackQuery) {
         playerManager.loadItemOrdered(mgr, identifier, new AudioLoadResultHandler() {
             @Override
             public void trackLoaded(AudioTrack track) {
@@ -304,7 +312,11 @@ public final class MusicService {
             public void playlistLoaded(AudioPlaylist playlist) {
                 List<AudioTrack> tracks = playlist.getTracks();
                 if (tracks == null || tracks.isEmpty()) {
-                    callback.onError(playlist.isSearchResult() ? "검색 결과가 없어요." : "재생할 수 있는 영상을 찾지 못했어요.");
+                    if (playlist.isSearchResult() && soundCloudFallbackQuery != null) {
+                        loadSoundCloudFallback(mgr, soundCloudFallbackQuery, requesterName, callback);
+                    } else {
+                        callback.onError(playlist.isSearchResult() ? "검색 결과가 없어요." : "재생할 수 있는 영상을 찾지 못했어요.");
+                    }
                     return;
                 }
                 if (playlist.isSearchResult()) {
@@ -323,19 +335,69 @@ public final class MusicService {
 
             @Override
             public void noMatches() {
-                callback.onError("검색 결과가 없어요.");
+                if (soundCloudFallbackQuery != null) {
+                    loadSoundCloudFallback(mgr, soundCloudFallbackQuery, requesterName, callback);
+                } else {
+                    callback.onError("검색 결과가 없어요.");
+                }
             }
 
             @Override
             public void loadFailed(FriendlyException exception) {
-                String message = exception == null ? null : exception.getMessage();
-                if (message == null || message.isBlank()) {
-                    callback.onError("유튜브 정보를 가져오지 못했어요.");
+                // AllClientsFailedException 처럼 스택이 긴 오류 메시지를 채널에 그대로 보내면
+                // 2,000자 제한에 걸리므로 자세한 내용은 Termux 로그에만 남긴다.
+                logLoadFailure(identifier, exception);
+                if (soundCloudFallbackQuery != null) {
+                    loadSoundCloudFallback(mgr, soundCloudFallbackQuery, requesterName, callback);
                 } else {
-                    callback.onError("유튜브 정보를 가져오지 못했어요: " + message);
+                    callback.onError("유튜브 정보를 가져오지 못했어요. 잠시 후 다시 시도해 주세요.");
                 }
             }
         });
+    }
+
+    /** 유튜브 검색이 로그인 요구 등으로 실패했을 때 사운드클라우드 검색(scsearch:)으로 대신 찾는다. */
+    private void loadSoundCloudFallback(GuildMusicManager mgr, String query, String requesterName, LoadCallback callback) {
+        System.out.println("[music] 유튜브에서 찾지 못해 사운드클라우드로 대신 검색합니다: " + query);
+        playerManager.loadItemOrdered(mgr, "scsearch:" + query, new AudioLoadResultHandler() {
+            @Override
+            public void trackLoaded(AudioTrack track) {
+                mgr.rememberRequester(track, requesterName);
+                callback.onTracks(List.of(track), false);
+            }
+
+            @Override
+            public void playlistLoaded(AudioPlaylist playlist) {
+                List<AudioTrack> tracks = playlist.getTracks();
+                if (tracks == null || tracks.isEmpty()) {
+                    callback.onError("유튜브·사운드클라우드 모두에서 검색 결과를 찾지 못했어요.");
+                    return;
+                }
+                AudioTrack first = tracks.get(0);
+                mgr.rememberRequester(first, requesterName);
+                callback.onTracks(List.of(first), false);
+            }
+
+            @Override
+            public void noMatches() {
+                callback.onError("유튜브·사운드클라우드 모두에서 검색 결과를 찾지 못했어요.");
+            }
+
+            @Override
+            public void loadFailed(FriendlyException exception) {
+                logLoadFailure("scsearch:" + query, exception);
+                callback.onError("유튜브 로그인이 필요해 재생하지 못했고, 사운드클라우드에서도 찾지 못했어요. 잠시 후 다시 시도해 주세요.");
+            }
+        });
+    }
+
+    private static void logLoadFailure(String identifier, FriendlyException exception) {
+        String message = exception == null || exception.getMessage() == null || exception.getMessage().isBlank()
+                ? "알 수 없는 오류" : exception.getMessage();
+        System.err.println("[music] 불러오기 실패 (" + identifier + "): " + message);
+        if (exception != null) {
+            exception.printStackTrace();
+        }
     }
 
     /** 대기열에 추가한 뒤, 지금 재생 중인 곡이 없으면 바로 다음 곡을 시작한다. */
@@ -358,14 +420,28 @@ public final class MusicService {
     }
 
     public void notifyChannel(GuildMusicManager mgr, String text) {
+        if (mgr == null || text == null || text.isBlank()) {
+            return;
+        }
         JDA api = this.jda;
         if (api == null || mgr.textChannelId == 0) {
             return;
         }
         TextChannel tc = api.getTextChannelById(mgr.textChannelId);
         if (tc != null) {
-            tc.sendMessage(text).queue(null, err -> { });
+            tc.sendMessage(clipForDiscord(text)).queue(null, err -> { });
         }
+    }
+
+    /** 디스코드 메시지 길이 제한(2,000자)에 걸리지 않도록 안전하게 자른다. */
+    public static String clipForDiscord(String text) {
+        if (text == null) {
+            return "";
+        }
+        if (text.length() > 1900) {
+            return text.substring(0, 1897) + "...";
+        }
+        return text;
     }
 
     // ----- 명령 동작 -----
@@ -596,10 +672,10 @@ public final class MusicService {
     }
 
     public static void send(MessageChannel channel, String text) {
-        if (channel == null) {
+        if (channel == null || text == null || text.isBlank()) {
             return;
         }
-        channel.sendMessage(text).queue(null, err -> { });
+        channel.sendMessage(clipForDiscord(text)).queue(null, err -> { });
     }
 
     /** 볼륨 퍼센트 표시 (0~100) */

@@ -119,10 +119,10 @@ public class BotListener extends ListenerAdapter {
     // ----- 기본 보내기 도우미 -----
 
     private void send(MessageChannel channel, String text) {
-        if (channel == null) {
+        if (channel == null || text == null || text.isBlank()) {
             return;
         }
-        channel.sendMessage(text).queue(null, err -> { });
+        channel.sendMessage(MusicService.clipForDiscord(text)).queue(null, err -> { });
     }
 
     private void sendEmbed(MessageChannel channel, MessageEmbed embed) {

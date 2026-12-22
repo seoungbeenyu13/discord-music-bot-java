@@ -21,6 +21,7 @@
 | DAVE 네이티브 (리눅스 glibc aarch64 / x86-64) | `…:natives-linux-aarch64` / `…:natives-linux-x86-64` | **0.2.1** |
 | 오디오 엔진 | `dev.arbjerg:lavaplayer` | **2.2.7** |
 | YouTube 소스 | `dev.lavalink.youtube:v2` | **1.18.2** |
+| SoundCloud 소스 | `lavaplayer` 내장 `SoundCloudAudioSourceManager` | **2.2.7** |
 | JSON | `com.google.code.gson:gson` | **2.15.0** |
 | HTML 파서 | `org.jsoup:jsoup` | **1.24.1** |
 | 로깅 | `org.slf4j:slf4j-simple` | **2.0.20** |
@@ -33,6 +34,9 @@
   썸네일·검색·플레이리스트를 지원합니다. (검색은 `ytsearch:` 접두사 → 첫 결과곡 재생 · 클라이언트는 왼쪽부터 순서대로 시도)
   `YOUTUBE_OAUTH=true` 를 켜면 OAuth2 전용 `Tv`(`TVHTML5`) 클라이언트가 맨 뒤에 추가됩니다.
   참고: `AndroidWithThumbnail`(`ANDROID`)은 youtube-source 1.18.2 자체가 시작 시 `ANDROID is broken with no known fix...` WARN 로그를 찍습니다. 그래서 목록 맨 뒤에 두었습니다.
+- SoundCloud 소스(`SoundCloudAudioSourceManager.createDefault()`)가 함께 등록되어 있어 `https://soundcloud.com/...` URL을 바로 재생할 수 있습니다.
+  검색어로 `?재생` 했을 때 유튜브가 로그인 확인(`AllClientsFailedException`) 등으로 실패하면 `scsearch:` 로 사운드클라우드에서 자동으로 대신 찾습니다.
+- 재생 중 오류가 나도 디스코드에는 짧은 한 줄 안내만 보냅니다(2,000자 제한 방지). 자세한 오류 스택은 Termux 로그에서 확인할 수 있습니다.
 
 ---
 
