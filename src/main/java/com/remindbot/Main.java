@@ -136,6 +136,10 @@ public final class Main {
         System.setProperty("org.slf4j.simpleLogger.log.net.dv8tion.jda", "warn");
         System.setProperty("org.slf4j.simpleLogger.log.okhttp3", "warn");
         System.setProperty("org.slf4j.simpleLogger.log.com.sedmelluq.discord.lavaplayer", "warn");
+        if (config.youtubeOauth) {
+            // YOUTUBE_OAUTH=true: 기기 인증 주소·코드와 리프레시 토큰 안내가 LOG_LEVEL 과 관계없이 보이도록 INFO 로 고정
+            System.setProperty("org.slf4j.simpleLogger.log.dev.lavalink.youtube.http.YoutubeOauth2Handler", "info");
+        }
     }
 
     /**

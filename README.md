@@ -25,8 +25,10 @@
 - Java 호환: **Java 17** (`options.release = 17`)
 - Gradle: **8.3 이상 · Gradle 9 모두 지원** (`com.gradleup.shadow` 8.3.11, Groovy DSL)
 - Lavalink Maven 저장소: `https://maven.lavalink.dev/releases`
-- YouTube 재생은 `YoutubeAudioSourceManager` 를 `MusicWithThumbnail · AndroidVrWithThumbnail · WebWithThumbnail · WebEmbeddedWithThumbnail` 클라이언트로 구성해
-  썸네일·검색·플레이리스트를 지원합니다. (검색은 `ytsearch:` 접두사 → 첫 결과곡 재생)
+- YouTube 재생은 `YoutubeAudioSourceManager` 를 `TvHtml5SimplyWithThumbnail · MWebWithThumbnail · WebWithThumbnail · AndroidVrWithThumbnail · AndroidMusicWithThumbnail · WebEmbeddedWithThumbnail · IosWithThumbnail · AndroidWithThumbnail · MusicWithThumbnail` 클라이언트로 구성해
+  썸네일·검색·플레이리스트를 지원합니다. (검색은 `ytsearch:` 접두사 → 첫 결과곡 재생 · 클라이언트는 왼쪽부터 순서대로 시도)
+  `YOUTUBE_OAUTH=true` 를 켜면 OAuth2 전용 `Tv`(`TVHTML5`) 클라이언트가 맨 뒤에 추가됩니다.
+  참고: `AndroidWithThumbnail`(`ANDROID`)은 youtube-source 1.18.2 자체가 시작 시 `ANDROID is broken with no known fix...` WARN 로그를 찍습니다. 그래서 목록 맨 뒤에 두었습니다.
 
 ---
 
@@ -140,6 +142,15 @@ Java 판은 Python 판보다 RAM 을 더 씁니다. 8GB RAM 기기(S22+) 기준�
 | `NEIS_API_KEY` | (비움) | NEIS 시간표 대체 API 키 (선택) |
 | `LOG_LEVEL` | `INFO` | 로그 레벨 |
 | `OPUS_LIB_PATH` | 자동 탐색 | libopus 경로 직접 지정 (선택) |
+| `YOUTUBE_OAUTH` | `false` | `true` 면 YouTube OAuth2(`TVHTML5`) 클라이언트를 추가. 유튜브가 `sign in to confirm you're not a bot` 등으로 막을 때만 켬 |
+| `YOUTUBE_OAUTH_REFRESH_TOKEN` | (비움) | OAuth2 리프레시 토큰. 비우면 첫 실행 때 기기 인증(로그에 뜨는 주소·코드)을 하고, 발급된 토큰을 여기에 저장하면 다음부터 자동 인증 |
+
+### YouTube OAuth2 사용법 (선택 · 기본 꺼짐)
+1. `.env` 에 `YOUTUBE_OAUTH=true` 추가 (반드시 **부계정/버너 계정**으로 인증 — 라이브러리도 경고합니다).
+2. 봇을 켜면 Termux 로그에 `[youtube] ...` 안내와 함께 `OAUTH INTEGRATION: ... go to <주소> and enter code <코드>` 가 뜹니다.
+3. 그 주소에서 코드를 입력해 인증합니다. 끝나면 로그에 `OAUTH INTEGRATION: Token retrieved successfully ... (<리프레시 토큰>)` 와 `[youtube] ✅ ...` 안내가 나옵니다.
+4. 괄호 안 토큰을 `.env` 의 `YOUTUBE_OAUTH_REFRESH_TOKEN=` 에 붙여넣고 다시 시작하면 기기 인증 없이 `useOauth2(token, false)` 로 동작합니다.
+   (토큰이 없거나 만료되면 `[youtube] ⚠️ OAuth2 설정에 실패...` 를 남기고 OAuth 없이 계속 진행합니다. 기본값 `false` 라 설정하지 않으면 아무 것도 바뀌지 않습니다.)
 
 런타임 파일: `.bot_status.json` (생존/종료 시각·업데이트 채널) · `.briefing_config.json` (브리핑 설정) · `.shortcuts.json` (단축어) — 모두 `.gitignore` 에 포함됩니다.
 

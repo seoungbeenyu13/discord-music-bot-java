@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.ZoneId;
+import java.util.Locale;
 
 /**
  * .env 와 기본값으로부터 읽어 들이는 봇 설정.
@@ -24,6 +25,10 @@ public final class BotConfig {
     public final long botOwnerId;
     public final Long welcomeChannelId;
     public final String logLevel;
+    /** YOUTUBE_OAUTH=true 일 때만 유튜브 OAuth2(TVHTML5)를 사용한다. 기본 false. */
+    public final boolean youtubeOauth;
+    /** YOUTUBE_OAUTH_REFRESH_TOKEN — 비어 있으면 null. 없으면 기기 인증(device code)을 시작한다. */
+    public final String youtubeOauthRefreshToken;
 
     public final String neisOfficeCode;
     public final String neisSchoolCode;
@@ -45,6 +50,8 @@ public final class BotConfig {
         this.botOwnerId = Env.getLong("BOT_OWNER_ID", 0L);
         this.welcomeChannelId = coerceChannelId(Env.raw("WELCOME_CHANNEL_ID"));
         this.logLevel = Env.get("LOG_LEVEL", "INFO").toUpperCase();
+        this.youtubeOauth = parseFlag(Env.get("YOUTUBE_OAUTH", "false"));
+        this.youtubeOauthRefreshToken = Env.raw("YOUTUBE_OAUTH_REFRESH_TOKEN");
 
         this.neisOfficeCode = Env.get("NEIS_OFFICE_CODE", "K10");
         this.neisSchoolCode = Env.get("NEIS_SCHOOL_CODE", "7812108");
@@ -61,6 +68,15 @@ public final class BotConfig {
 
     public static BotConfig load(Path baseDir) {
         return new BotConfig(baseDir);
+    }
+
+    /** true / 1 / yes / on / y (대소문자 무관) 를 켜짐으로 본다. */
+    private static boolean parseFlag(String value) {
+        if (value == null) {
+            return false;
+        }
+        String text = value.trim().toLowerCase(Locale.ROOT);
+        return text.equals("true") || text.equals("1") || text.equals("yes") || text.equals("on") || text.equals("y");
     }
 
     /** Termux 의 PREFIX 환경변수와 겹치지 않도록 접두사는 BOT_PREFIX 에서만 읽는다. (기본: ?) */

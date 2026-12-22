@@ -10,10 +10,17 @@ import com.sedmelluq.discord.lavaplayer.tools.FriendlyException;
 import com.sedmelluq.discord.lavaplayer.track.AudioPlaylist;
 import com.sedmelluq.discord.lavaplayer.track.AudioTrack;
 import dev.lavalink.youtube.YoutubeAudioSourceManager;
+import dev.lavalink.youtube.clients.AndroidMusicWithThumbnail;
 import dev.lavalink.youtube.clients.AndroidVrWithThumbnail;
+import dev.lavalink.youtube.clients.AndroidWithThumbnail;
+import dev.lavalink.youtube.clients.IosWithThumbnail;
+import dev.lavalink.youtube.clients.MWebWithThumbnail;
 import dev.lavalink.youtube.clients.MusicWithThumbnail;
+import dev.lavalink.youtube.clients.Tv;
+import dev.lavalink.youtube.clients.TvHtml5SimplyWithThumbnail;
 import dev.lavalink.youtube.clients.WebEmbeddedWithThumbnail;
 import dev.lavalink.youtube.clients.WebWithThumbnail;
+import dev.lavalink.youtube.clients.skeleton.Client;
 import com.remindbot.BotConfig;
 import com.remindbot.util.Format;
 import net.dv8tion.jda.api.EmbedBuilder;
@@ -81,16 +88,103 @@ public final class MusicService {
         DefaultAudioPlayerManager pm = new DefaultAudioPlayerManager();
         pm.setFrameBufferDuration(1000);
         pm.setItemLoaderThreadPoolSize(100);
-        this.youtube = new YoutubeAudioSourceManager(true,
-                new MusicWithThumbnail(),
-                new AndroidVrWithThumbnail(),
-                new WebWithThumbnail(),
-                new WebEmbeddedWithThumbnail());
+        this.youtube = createYoutubeSourceManager(config);
         this.youtube.setPlaylistPageCount(1);
         pm.registerSourceManager(this.youtube);
         pm.registerSourceManager(new HttpAudioSourceManager());
         pm.registerSourceManager(new LocalAudioSourceManager());
         this.playerManager = pm;
+    }
+
+    /**
+     * `dev.lavalink.youtube:v2:1.18.2` 에 실제로 존재하는 클라이언트만 등록한다.
+     * 로그인 없이 쓸 수 있는 오디오 클라이언트를 앞에, 자주 막히는 클라이언트는 뒤에 둔다.
+     * 클라이언트는 배열 순서대로 시도되므로 앞쪽이 1순위다.
+     */
+    private static YoutubeAudioSourceManager createYoutubeSourceManager(BotConfig config) {
+        List<Client> clients = new ArrayList<>();
+        // TVHTML5_SIMPLY — 최신 임베디드 TV 클라이언트 (Opus, 검색·영상·믹스)
+        clients.add(new TvHtml5SimplyWithThumbnail());
+        // MWEB — 모바일 웹 (Opus, 검색·영상·플레이리스트·믹스)
+        clients.add(new MWebWithThumbnail());
+        // WEB — 데스크톱 웹 (Opus, 검색·영상·플레이리스트·믹스)
+        clients.add(new WebWithThumbnail());
+        // ANDROID_VR (Opus, 검색·영상·플레이리스트·믹스 — 최근 '로그인 확인' 요구가 잦음)
+        clients.add(new AndroidVrWithThumbnail());
+        // ANDROID_MUSIC (Opus, 검색·영상·믹스)
+        clients.add(new AndroidMusicWithThumbnail());
+        // WEB_EMBEDDED_PLAYER (Opus, 영상 전용·임베드 재생)
+        clients.add(new WebEmbeddedWithThumbnail());
+        // IOS (Opus 포맷 없음 → 변환 재생, 검색·영상·플레이리스트·믹스)
+        clients.add(new IosWithThumbnail());
+        // ANDROID — youtube-source 가 '자주 막히는 클라이언트'로 경고하므로 뒤쪽에 둔다.
+        clients.add(new AndroidWithThumbnail());
+        // WEB_REMIX — 음악 검색(ytmsearch:) 전용
+        clients.add(new MusicWithThumbnail());
+
+        if (config.youtubeOauth) {
+            // TVHTML5 — 1.18.2 에서 supportsOAuth() 가 true 인 유일한 클라이언트.
+            // 로그인(계정 인증)이 있어야 재생할 수 있으므로 YOUTUBE_OAUTH=true 일 때만 맨 뒤에 추가한다.
+            clients.add(new Tv());
+        }
+
+        YoutubeAudioSourceManager manager = new YoutubeAudioSourceManager(true, clients.toArray(new Client[0]));
+        if (config.youtubeOauth) {
+            configureOauth2(manager, config.youtubeOauthRefreshToken);
+        }
+        return manager;
+    }
+
+    /**
+     * YOUTUBE_OAUTH=true 인 경우에만 호출된다.
+     * 리프레시 토큰이 없으면 useOauth2(null, false) 가 기기 인증(device code)을 시작하고,
+     * youtube-source 가 INFO 로그로 "OAUTH INTEGRATION: ... go to <주소> and enter code <코드>" 를 출력한다.
+     */
+    private static void configureOauth2(YoutubeAudioSourceManager manager, String refreshToken) {
+        String token = (refreshToken == null || refreshToken.isBlank()) ? null : refreshToken.trim();
+        System.out.println("[youtube] YOUTUBE_OAUTH=true — YouTube OAuth2 인증을 켭니다.");
+        if (token == null) {
+            System.out.println("[youtube] 저장된 리프레시 토큰이 없어 기기 인증(device code)을 시작합니다.");
+            System.out.println("[youtube] 잠시 뒤 로그에 보이는 'OAUTH INTEGRATION' 줄의 주소로 들어가 코드를 입력하세요.");
+            System.out.println("[youtube] 인증이 끝나면 로그에 리프레시 토큰이 출력됩니다. .env 의 YOUTUBE_OAUTH_REFRESH_TOKEN= 에 넣어 두면 다음부터 자동 인증됩니다.");
+        } else {
+            System.out.println("[youtube] YOUTUBE_OAUTH_REFRESH_TOKEN 으로 OAuth2 토큰을 갱신합니다.");
+        }
+        try {
+            manager.useOauth2(token, false);
+        } catch (Exception e) {
+            System.out.println("[youtube] ⚠️ OAuth2 설정에 실패했어요(" + e.getMessage() + "). OAuth 없이 계속 진행합니다.");
+            return;
+        }
+        if (token == null) {
+            startOauthTokenHintWatcher(manager);
+        }
+    }
+
+    /**
+     * 기기 인증이 끝나 리프레시 토큰이 발급되면, 그 토큰을 .env 에 저장하도록 안내하는 힌트를 한 번 출력한다.
+     * (토큰 자체는 youtube-source 가 이미 출력하므로 여기서는 다시 찍지 않는다.)
+     */
+    private static void startOauthTokenHintWatcher(YoutubeAudioSourceManager manager) {
+        Thread watcher = new Thread(() -> {
+            long deadline = System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(15);
+            try {
+                while (System.currentTimeMillis() < deadline) {
+                    Thread.sleep(2000L);
+                    String token = manager.getOauth2RefreshToken();
+                    if (token != null && !token.isBlank()) {
+                        System.out.println("[youtube] ✅ OAuth2 기기 인증이 완료되어 리프레시 토큰이 발급되었어요.");
+                        System.out.println("[youtube]    위 로그 'OAUTH INTEGRATION: Token retrieved successfully ... (토큰)' 의 괄호 안 토큰을 복사해서");
+                        System.out.println("[youtube]    .env 파일에 YOUTUBE_OAUTH_REFRESH_TOKEN=토큰  으로 넣어 두면 다음 실행부터 기기 인증 없이 OAuth2 를 씁니다.");
+                        return;
+                    }
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }, "youtube-oauth-hint");
+        watcher.setDaemon(true);
+        watcher.start();
     }
 
     public void setJda(JDA jda) {
