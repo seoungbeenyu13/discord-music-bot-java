@@ -1,0 +1,172 @@
+package com.remindbot;
+
+import com.remindbot.util.Env;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.ZoneId;
+
+/**
+ * .env 와 기본값으로부터 읽어 들이는 봇 설정.
+ */
+public final class BotConfig {
+    public static final String BOT_UI_NAME = "Bot UI";
+    public static final String DEFAULT_VERSION = "1.0";
+    public static final int COLOR_PLAYING = 0x5865F2;
+    public static final int COLOR_IDLE = 0x95A5A6;
+    public static final ZoneId KST = ZoneId.of("Asia/Seoul");
+
+    public final Path baseDir;
+    public final String token;
+    public final String prefix;
+    public final long botOwnerId;
+    public final Long welcomeChannelId;
+    public final String logLevel;
+
+    public final String neisOfficeCode;
+    public final String neisSchoolCode;
+    public final String schoolName;
+    public final String schoolGrade;
+    public final String schoolClass;
+    public final String neisApiKey;
+    public final String weatherCityName;
+    public final int briefingHour;
+    public final int briefingMinute;
+    public final String briefingChannelId;
+
+    private final String version;
+
+    private BotConfig(Path baseDir) {
+        this.baseDir = baseDir;
+        this.token = Env.get("DISCORD_TOKEN", "");
+        this.prefix = resolvePrefix();
+        this.botOwnerId = Env.getLong("BOT_OWNER_ID", 0L);
+        this.welcomeChannelId = coerceChannelId(Env.raw("WELCOME_CHANNEL_ID"));
+        this.logLevel = Env.get("LOG_LEVEL", "INFO").toUpperCase();
+
+        this.neisOfficeCode = Env.get("NEIS_OFFICE_CODE", "K10");
+        this.neisSchoolCode = Env.get("NEIS_SCHOOL_CODE", "7812108");
+        this.schoolName = Env.get("SCHOOL_NAME", "강원중학교");
+        this.schoolGrade = Env.get("SCHOOL_GRADE", "1");
+        this.schoolClass = Env.get("SCHOOL_CLASS", "2");
+        this.neisApiKey = Env.get("NEIS_API_KEY", "");
+        this.weatherCityName = Env.get("WEATHER_CITY_NAME", "춘천");
+        this.briefingHour = Env.getInt("BRIEFING_HOUR", 7, 0, 23);
+        this.briefingMinute = Env.getInt("BRIEFING_MINUTE", 0, 0, 59);
+        this.briefingChannelId = Env.get("BRIEFING_CHANNEL_ID", "");
+        this.version = loadVersion(baseDir);
+    }
+
+    public static BotConfig load(Path baseDir) {
+        return new BotConfig(baseDir);
+    }
+
+    /** Termux 의 PREFIX 환경변수와 겹치지 않도록 접두사는 BOT_PREFIX 에서만 읽는다. (기본: ?) */
+    private static String resolvePrefix() {
+        String value = Env.raw("BOT_PREFIX");
+        if (value == null || value.trim().isEmpty()) {
+            return "?";
+        }
+        return value.trim();
+    }
+
+    private static String loadVersion(Path baseDir) {
+        try {
+            Path file = baseDir.resolve("VERSION");
+            if (Files.isReadable(file)) {
+                String text = Files.readString(file, StandardCharsets.UTF_8).strip();
+                if (!text.isEmpty()) {
+                    return text;
+                }
+            }
+        } catch (IOException ignored) {
+            // 기본 버전 사용
+        }
+        return DEFAULT_VERSION;
+    }
+
+    public static Long coerceChannelId(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String text = raw.trim();
+        if (!text.matches("\\d+")) {
+            return null;
+        }
+        try {
+            long value = Long.parseLong(text);
+            return value > 0 ? value : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** ASCII 영문자를 수학 볼드 스크립트(𝓑𝓸𝓽)로 바꾼다. 한글·공백·기호는 그대로 둔다. */
+    public static String toScriptText(String text) {
+        if (text == null) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < text.length(); i++) {
+            char ch = text.charAt(i);
+            if (ch >= 'A' && ch <= 'Z') {
+                sb.appendCodePoint(0x1D4D0 + (ch - 'A'));
+            } else if (ch >= 'a' && ch <= 'z') {
+                sb.appendCodePoint(0x1D4EA + (ch - 'a'));
+            } else {
+                sb.append(ch);
+            }
+        }
+        return sb.toString();
+    }
+
+    /** ASCII 숫자 0~9를 수학 볼드 숫자(𝟎~𝟗)로 바꾼다. 점·공백 등은 그대로 둔다. */
+    public static String toBoldDigits(String text) {
+        if (text == null) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < text.length(); i++) {
+            char ch = text.charAt(i);
+            if (ch >= '0' && ch <= '9') {
+                sb.appendCodePoint(0x1D7CE + (ch - '0'));
+            } else {
+                sb.append(ch);
+            }
+        }
+        return sb.toString();
+    }
+
+    public String version() {
+        return version;
+    }
+
+    /** `Bot UI 1.0` */
+    public String versionLabel() {
+        return BOT_UI_NAME + " " + version;
+    }
+
+    /** `𝓑𝓸𝓽 𝓤𝓘 *𝟏.𝟎*` */
+    public String brand() {
+        return toScriptText(BOT_UI_NAME) + " *" + toBoldDigits(version) + "*";
+    }
+
+    /** `환영합니다 𝓑𝓸𝓽 𝓤𝓘 *𝟏.𝟎*` */
+    public String greeting() {
+        return "환영합니다 " + brand();
+    }
+
+    public Path statusFile() {
+        return baseDir.resolve(".bot_status.json");
+    }
+
+    public Path briefingConfigFile() {
+        return baseDir.resolve(".briefing_config.json");
+    }
+
+    public Path shortcutsFile() {
+        return baseDir.resolve(".shortcuts.json");
+    }
+}

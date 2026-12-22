@@ -1,0 +1,12 @@
+.env
+build/
+.gradle/
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+*.log
+.bot_status.json
+.briefing_config.json
+.shortcuts.json
+.idea/
+*.iml
+out/
