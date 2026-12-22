@@ -38,6 +38,10 @@
   검색어로 `?재생` 했을 때 유튜브가 로그인 확인(`AllClientsFailedException`) 등으로 실패하면 `scsearch:` 로 사운드클라우드에서 자동으로 대신 찾습니다.
 - **sig 해독(원격 cipher 서버 기본 사용)**: youtube-source 1.18.2 의 로컬 추출기(`LocalSignatureCipherManager`)는 최신 유튜브 플레이어 스크립트(`/s/player/e03ac44d/player_embed_tcl.vflset/ko_KR/base.js` 등)에서 `Must find sig function from script` 로 실패합니다. (1.18.2 가 최신 릴리스이고, 이후 스냅샷에도 로컬 추출기 수정은 없이 업스트림이 원격 cipher 서버를 권장)
   그래서 `YoutubeSourceOptions.setRemoteCipher(url, password, userAgent)` 로 원격 [yt-cipher](https://github.com/kikkia/yt-cipher) 서버에 해독을 맡깁니다. 기본값은 공개 인스턴스 **`https://cipher.kikkia.dev/`** (`YOUTUBE_REMOTE_CIPHER_URL` 로 변경, `off` 로 끄기).
+- **Opus 패스스루 (Android/Termux 에서 `libconnector.so` 없이 재생)**: Lavaplayer 2.2.7 의 네이티브 `libconnector.so`(AAC/MP3/Opus 디코더·인코더)는 Linux glibc 빌드뿐이라 안드로이드 bionic(Termux)에서 불러올 수 없습니다. 그래서 이 봇은 출력 포맷을 `StandardAudioDataFormats.DISCORD_OPUS` 로 두고 JDA 핸들러의 `isOpus()` 를 `true` 로 해서, **YouTube 가 주는 WebM/Opus(itag 251/250/249, 48kHz·스테레오) 프레임을 변환 없이 그대로 Discord 로 전달**합니다.
+  `OpusPreferredClient` 로 모든 youtube-source 클라이언트를 감싸 포맷 선택 때 WebM/Opus 2채널만 후보로 남기므로, youtube-source 가 AAC(itag 140)를 골라 `MpegAudioTrack` → `AacDecoderLibrary` → `libconnector.so` 오류로 죽는 일이 없습니다.
+  입력(Opus 48kHz·스테레오·960샘플)과 출력이 같고 볼륨이 100 이면 Lavaplayer 가 디코더/인코더를 아예 만들지 않습니다. 그래서 **볼륨 조절은 100% 로 고정**되며 `?볼륨`·플레이어 볼륨 버튼은 안내만 합니다(볼륨을 바꾸면 Lavaplayer 가 OpusDecoder/OpusEncoder → `libconnector.so` 를 부르기 때문). 음량은 디스코드/기기 볼륨으로 조절해 주세요.
+  참고: SoundCloud·HTTP·로컬 파일 소스는 여전히 `libconnector.so`(디코더)가 필요해 Android(Termux) 에서는 재생되지 않습니다. (공식적으로 배포되는 Android bionic 용 Lavaplayer 네이티브는 없습니다 — `dev.arbjerg:lavaplayer-natives` 2.2.7 도 glibc/musl·Windows·macOS 만 제공)
 - 재생 중 오류가 나도 디스코드에는 짧은 한 줄 안내만 보냅니다(2,000자 제한 방지). 자세한 오류 스택은 Termux 로그에서 확인할 수 있습니다.
 
 ---
@@ -123,7 +127,7 @@ Java 판은 Python 판보다 RAM 을 더 씁니다. 8GB RAM 기기(S22+) 기준�
 | `?대기열` | `q`, `queue`, `목록` | 대기열 보기 (임베드) |
 | `?현재곡` | `np`, `nowplaying` | 지금 재생 중인 곡 + 버튼(⏯️ ⏭️ 🔁 ⏹️ 🔉 🔊) |
 | `?반복 [꺼짐\|한곡\|전체]` | `loop`, `repeat` | 반복 모드 (빼면 순환) |
-| `?볼륨 [0~100]` | `vol`, `v`, `volume` | 볼륨 조절 |
+| `?볼륨 [0~100]` | `vol`, `v`, `volume` | 볼륨 조절 (Android Opus 패스스루에서는 100% 고정 · 안내만 표시) |
 | `?셔플` | `shuffle`, `섞기` | 대기열 순서 섞기 |
 | `?나가기` | `leave`, `disconnect` | 음성 채널에서 나가기 (대기열 정리) |
 

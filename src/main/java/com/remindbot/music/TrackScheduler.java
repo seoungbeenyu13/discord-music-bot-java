@@ -87,9 +87,16 @@ public class TrackScheduler extends AudioEventAdapter {
 
     public int setVolumePercent(int percent) {
         int clamped = Math.max(0, Math.min(100, percent));
-        volumePercent = clamped;
-        manager.player.setVolume(clamped);
-        return clamped;
+        // Android(Termux) Opus 패스스루 모드: Lavaplayer 는 플레이어 볼륨이 100 이 아니면
+        // OpusDecoder/OpusEncoder(libconnector.so)를 불러 재인코딩하므로, 실제 볼륨은 항상 100 으로 둔다.
+        // (볼륨을 100 이 아닌 값으로 바꾸면 Android bionic 에서 libconnector 로드가 실패한다.)
+        if (clamped != MusicService.FIXED_VOLUME) {
+            System.out.println("[music] Opus 패스스루 모드에서는 볼륨을 바꿀 수 없어 "
+                    + MusicService.FIXED_VOLUME + "% 로 유지합니다. (요청: " + clamped + "%)");
+        }
+        volumePercent = MusicService.FIXED_VOLUME;
+        manager.player.setVolume(MusicService.FIXED_VOLUME);
+        return volumePercent;
     }
 
     public int volumePercent() {

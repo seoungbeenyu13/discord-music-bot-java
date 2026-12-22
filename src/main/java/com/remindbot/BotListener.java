@@ -563,6 +563,14 @@ public class BotListener extends ListenerAdapter {
             send(channel, "❌ " + MusicService.VOLUME_RANGE_ERROR);
             return;
         }
+        if (!MusicService.isVolumeAdjustable()) {
+            music.changeVolume(mgr, MusicService.FIXED_VOLUME);
+            music.requestPlayerUpdate(mgr, false);
+            send(channel, "🔊 이 버전은 오디오를 다시 인코딩하지 않고 그대로 전달하는 **Opus 패스스루** 방식이라 "
+                    + "안드로이드(Termux)에서는 볼륨 조절을 쓸 수 없어요. 볼륨은 **"
+                    + MusicService.FIXED_VOLUME + "%** 로 고정돼요.\n음량은 디스코드나 기기 볼륨으로 조절해 주세요.");
+            return;
+        }
         int applied = music.changeVolume(mgr, level);
         music.requestPlayerUpdate(mgr, false);
         send(channel, "🔊 볼륨을 **" + applied + "%**로 설정했어요.");
@@ -1384,6 +1392,12 @@ public class BotListener extends ListenerAdapter {
     }
 
     private void changeVolumeBy(GuildMusicManager mgr, ButtonInteractionEvent event, int delta) {
+        if (!MusicService.isVolumeAdjustable()) {
+            music.changeVolume(mgr, MusicService.FIXED_VOLUME);
+            replyEphemeral(event, "🔊 Opus 패스스루 모드에서는 볼륨 조절이 안 돼요("
+                    + MusicService.FIXED_VOLUME + "% 고정). 기기나 디스코드 볼륨으로 조절해 주세요.");
+            return;
+        }
         int newLevel = MusicService.clampVolume(mgr.scheduler.volumePercent() + delta);
         music.changeVolume(mgr, newLevel);
         music.updatePlayerMessageNow(mgr, false);

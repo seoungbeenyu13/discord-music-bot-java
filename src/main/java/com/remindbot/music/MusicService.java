@@ -1,5 +1,6 @@
 package com.remindbot.music;
 
+import com.sedmelluq.discord.lavaplayer.format.StandardAudioDataFormats;
 import com.sedmelluq.discord.lavaplayer.player.AudioLoadResultHandler;
 import com.sedmelluq.discord.lavaplayer.player.AudioPlayer;
 import com.sedmelluq.discord.lavaplayer.player.AudioPlayerManager;
@@ -90,6 +91,11 @@ public final class MusicService {
         DefaultAudioPlayerManager pm = new DefaultAudioPlayerManager();
         pm.setFrameBufferDuration(1000);
         pm.setItemLoaderThreadPoolSize(100);
+        // 출력 포맷을 DISCORD_OPUS(48kHz·스테레오·960 샘플)로 고정한다.
+        // YouTube 가 WebM/Opus(itag 251/250/249)를 주면 입력 포맷과 출력 포맷이 같아서
+        // Lavaplayer 가 OpusDecoder/OpusEncoder 를 만들지 않고 Opus 프레임을 그대로 통과시킨다
+        // (passthrough). 그래야 libconnector.so(glibc 전용) 없이 Android bionic(Termux)에서도 재생된다.
+        pm.getConfiguration().setOutputFormat(StandardAudioDataFormats.DISCORD_OPUS);
         this.youtube = createYoutubeSourceManager(config);
         this.youtube.setPlaylistPageCount(1);
         pm.registerSourceManager(this.youtube);
@@ -113,30 +119,34 @@ public final class MusicService {
      * 기본값은 공개 인스턴스(https://cipher.kikkia.dev/) 이고, YOUTUBE_REMOTE_CIPHER_URL 로 바꾸거나 끌 수 있다.
      */
     private static YoutubeAudioSourceManager createYoutubeSourceManager(BotConfig config) {
+        // 모든 클라이언트를 OpusPreferredClient 로 감싼다.
+        // youtube-source 기본 선택은 AAC(audio/mp4, itag 140)일 수 있는데, AAC 는 Lavaplayer 가
+        // Opus 로 변환하려고 AacDecoderLibrary → libconnector.so 를 부르다 Android(Termux)에서 실패한다.
+        // 래퍼가 항상 WebM/Opus(2ch)만 후보로 남기므로 libconnector 없이 패스스루로 재생된다.
         List<Client> clients = new ArrayList<>();
         // TVHTML5_SIMPLY — 최신 임베디드 TV 클라이언트 (Opus, 검색·영상·믹스)
-        clients.add(new TvHtml5SimplyWithThumbnail());
+        clients.add(new OpusPreferredClient(new TvHtml5SimplyWithThumbnail()));
         // MWEB — 모바일 웹 (Opus, 검색·영상·플레이리스트·믹스)
-        clients.add(new MWebWithThumbnail());
+        clients.add(new OpusPreferredClient(new MWebWithThumbnail()));
         // WEB — 데스크톱 웹 (Opus, 검색·영상·플레이리스트·믹스)
-        clients.add(new WebWithThumbnail());
+        clients.add(new OpusPreferredClient(new WebWithThumbnail()));
         // ANDROID_VR (Opus, 검색·영상·플레이리스트·믹스 — 최근 '로그인 확인' 요구가 잦음)
-        clients.add(new AndroidVrWithThumbnail());
+        clients.add(new OpusPreferredClient(new AndroidVrWithThumbnail()));
         // ANDROID_MUSIC (Opus, 검색·영상·믹스)
-        clients.add(new AndroidMusicWithThumbnail());
+        clients.add(new OpusPreferredClient(new AndroidMusicWithThumbnail()));
         // WEB_EMBEDDED_PLAYER (Opus, 영상 전용·임베드 재생)
-        clients.add(new WebEmbeddedWithThumbnail());
+        clients.add(new OpusPreferredClient(new WebEmbeddedWithThumbnail()));
         // IOS (Opus 포맷 없음 → 변환 재생, 검색·영상·플레이리스트·믹스)
-        clients.add(new IosWithThumbnail());
+        clients.add(new OpusPreferredClient(new IosWithThumbnail()));
         // ANDROID — youtube-source 가 '자주 막히는 클라이언트'로 경고하므로 뒤쪽에 둔다.
-        clients.add(new AndroidWithThumbnail());
+        clients.add(new OpusPreferredClient(new AndroidWithThumbnail()));
         // WEB_REMIX — 음악 검색(ytmsearch:) 전용
-        clients.add(new MusicWithThumbnail());
+        clients.add(new OpusPreferredClient(new MusicWithThumbnail()));
 
         if (config.youtubeOauth) {
             // TVHTML5 — 1.18.2 에서 supportsOAuth() 가 true 인 유일한 클라이언트.
             // 로그인(계정 인증)이 있어야 재생할 수 있으므로 YOUTUBE_OAUTH=true 일 때만 맨 뒤에 추가한다.
-            clients.add(new Tv());
+            clients.add(new OpusPreferredClient(new Tv()));
         }
 
         YoutubeSourceOptions options = new YoutubeSourceOptions()
@@ -486,6 +496,14 @@ public final class MusicService {
         return clamped;
     }
 
+    /**
+     * 볼륨 조절 가능 여부. Android(Termux) Opus 패스스루 모드에서는 볼륨을 100 이 아닌 값으로 바꾸면
+     * Lavaplayer 가 OpusDecoder/OpusEncoder(libconnector.so)를 불러 실패하므로 100% 로 고정한다.
+     */
+    public static boolean isVolumeAdjustable() {
+        return false;
+    }
+
     public void updatePlayerMessageNow(GuildMusicManager mgr, boolean createIfMissing) {
         ScheduledFuture<?> pending = mgr.pendingUpdate;
         if (pending != null) {
@@ -699,6 +717,9 @@ public final class MusicService {
         }
         channel.sendMessage(clipForDiscord(text)).queue(null, err -> { });
     }
+
+    /** Opus 패스스루 모드에서 고정되는 볼륨(%) */
+    public static final int FIXED_VOLUME = 100;
 
     /** 볼륨 퍼센트 표시 (0~100) */
     public static int clampVolume(int level) {
