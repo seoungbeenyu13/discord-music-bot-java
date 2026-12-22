@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ☕ Bot UI Java 10.0 (JDA 5 + Lavaplayer) Termux 설치 스크립트
+# ☕ Bot UI Java 10.0 (JDA 6 + Lavaplayer + libdave-jvm) Termux 설치 스크립트
 #
 # 사용법 (Termux 안에서):
 #   chmod +x setup_termux.sh
@@ -16,7 +16,7 @@ if [ -d "/data/data/com.termux/files/usr" ]; then
 fi
 
 VERSION="$(cat VERSION 2>/dev/null | tr -d '[:space:]' || true)"
-echo "☕ Bot UI Java ${VERSION:-10.0} (JDA 5 + Lavaplayer) Termux 설치를 시작합니다..."
+echo "☕ Bot UI Java ${VERSION:-10.0} (JDA 6 + Lavaplayer + libdave-jvm) Termux 설치를 시작합니다..."
 echo "📂 설치 위치: $SCRIPT_DIR"
 
 if [ "$IS_TERMUX" -eq 1 ]; then

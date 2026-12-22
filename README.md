@@ -1,4 +1,4 @@
-# ☕ Bot UI Java 10.0 — 디스코드 뮤직·유틸리티 봇 (JDA 5 + Lavaplayer)
+# ☕ Bot UI Java 10.0 — 디스코드 뮤직·유틸리티 봇 (JDA 6 + Lavaplayer + DAVE)
 
 > **`𝓑𝓸𝓽 𝓤𝓘 *𝟏𝟎.𝟎*`**
 > Termux(안드로이드 폰)에서 도는 **Java 17** 기반 디스코드 노래봇입니다.
@@ -14,7 +14,11 @@
 
 | 항목 | 좌표 | 버전 |
 | --- | --- | --- |
-| Discord API | `net.dv8tion:JDA` | **5.6.1** |
+| Discord API | `net.dv8tion:JDA` | **6.8.0** |
+| DAVE(음성 E2EE) JDA 어댑터 | `moe.kyokobot.libdave:adapter-jda` | **0.2.1** |
+| DAVE JNI 구현 | `moe.kyokobot.libdave:impl-jni` | **0.2.1** |
+| DAVE 네이티브 (Termux bionic aarch64) | `moe.kyokobot.libdave:natives-linux-bionic-aarch64` | **0.2.1** |
+| DAVE 네이티브 (리눅스 glibc aarch64 / x86-64) | `…:natives-linux-aarch64` / `…:natives-linux-x86-64` | **0.2.1** |
 | 오디오 엔진 | `dev.arbjerg:lavaplayer` | **2.2.7** |
 | YouTube 소스 | `dev.lavalink.youtube:v2` | **1.18.2** |
 | JSON | `com.google.code.gson:gson` | **2.15.0** |
@@ -71,6 +75,20 @@ JDA 는 PCM 오디오를 Opus 로 인코딩할 때 `libopus` 가 필요합니다
 이 프로젝트는 시작 시 **Termux 의 `$PREFIX/lib/libopus.so` 를 먼저 불러** JDA 에 연결합니다.
 `setup_termux.sh` 가 `pkg install -y libopus` 를 함께 설치하므로 보통은 그대로 동작하며,
 경로가 다르면 `.env` 에 `OPUS_LIB_PATH=/경로/libopus.so` 를 지정하면 됩니다.
+
+### DAVE (음성 종단간 암호화 · close code `4017` 해결)
+2026-03-01 이후 디스코드는 음성 채널 연결에 **DAVE(종단간 암호화)** 를 강제하며, DAVE 구현이 없는 클라이언트는
+음성 연결이 **close code `4017`** 로 거부되어 연결/끊김 루프가 반복됩니다.
+JDA 는 **6.3.0** 부터 `AudioModuleConfig().withDaveSessionFactory(...)` 로 DAVE 구현을 넘겨줘야 합니다(기본값은 passthrough).
+
+- 이 프로젝트는 **`libdave-jvm` 0.2.1**(KyokoBot/libdave-jvm, JNI 기반 · Java 8+)을 씁니다.
+  `impl-jni` + `adapter-jda` + 네이티브 3종(`natives-linux-bionic-aarch64` = Termux, `natives-linux-aarch64` = glibc arm64, `natives-linux-x86-64` = PC)을 shadowJar 에 함께 담습니다.
+- **Termux(안드로이드 bionic)에서 추가 설치 없이 그대로 동작합니다.** (proot-distro 불필요)
+  `Main` 이 Termux 를 감지하면 `-Dlava.native.dave-jvm.system=linux-bionic-aarch64` 를 자동으로 지정해 bionic `.so` 를 고르게 하며,
+  시작 로그에 `[dave] libdave-jvm 준비 완료 (DAVE 프로토콜 최대 v1)` 가 보이면 정상입니다.
+- 참고로 JDA 공식 문서가 안내하는 **JDAVE(`club.minnced:jdave`)는 Termux 에서 못 씁니다** — jdave-api 가 **Java 25** 바이트코드이고
+  네이티브는 glibc 리눅스 aarch64/x86-64 · Windows · macOS 만 있어서, 안드로이드 bionic 에서는 `GLIBC_2.38`/`GLIBCXX_3.4.32` 심볼이 없어 로드가 실패합니다.
+  (jdave 를 쓰려면 proot-distro Ubuntu 안에서 Java 25 로 돌려야 합니다.)
 
 ---
 
@@ -160,7 +178,7 @@ Java 판은 Python 판보다 RAM 을 더 씁니다. 8GB RAM 기기(S22+) 기준�
 
 ```
 src/main/java/com/remindbot/
-├── Main.java                 # .env 로드 · libopus 연결 · JDA 부팅
+├── Main.java                 # .env 로드 · libopus 연결 · DAVE(libdave-jvm) 설정 · JDA 부팅
 ├── BotConfig.java            # 설정·Bot UI 10.0 브랜드/환영 문구
 ├── BotListener.java          # ?명령어 라우팅 · 임베드 · 버튼 상호작용
 ├── util/  Env · Http · Json · Format · Hangul
@@ -189,4 +207,6 @@ java -Xms256m -Xmx768m -jar build/libs/discord-music-bot-java-10.0-all.jar
 > 💡 **검증 메모**: 프로젝트를 만든 샌드박스에는 `java`/`gradle` 이 원래 설치되어 있지 않았지만,
 > Temurin JDK 17 과 Gradle 8.14.3 / 9.9.4 를 내려받아 `gradle build -x test` 가 실제로 성공하는 것과
 > 위키·웹 검색·급식·시간표·브리핑·OP.GG·YouTube 검색(`ytsearch:`)이 동작하는 것을 확인했습니다.
-> 안드로이드(Termux)에서의 실제 음성 재생과 libopus 연결은 폰에서 `./setup_termux.sh` 후 직접 확인해 주세요.
+> JDA 6.8.0 + libdave-jvm 0.2.1 로 올린 뒤에는 리눅스 x86-64 에서 libdave-jvm 네이티브 로드·DAVE 세션 생성·암호화 왕복(passthrough)까지
+> 스모크 테스트로 확인했고, `natives-linux-bionic-aarch64/libdave-jvm.so` 는 안드로이드 NDK 로 빌드된 ELF(aarch64, bionic libc/libm/libdl 의존)임을 직접 검사했습니다.
+> 안드로이드(Termux)에서의 실제 음성 연결·재생과 libopus 연결은 폰에서 `./setup_termux.sh` 후 직접 확인해 주세요.

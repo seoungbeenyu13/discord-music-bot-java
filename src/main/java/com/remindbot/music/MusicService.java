@@ -36,9 +36,9 @@ import net.dv8tion.jda.api.entities.channel.middleman.GuildChannel;
 import net.dv8tion.jda.api.entities.channel.middleman.MessageChannel;
 import net.dv8tion.jda.api.entities.channel.unions.AudioChannelUnion;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
-import net.dv8tion.jda.api.interactions.components.ActionRow;
-import net.dv8tion.jda.api.interactions.components.LayoutComponent;
-import net.dv8tion.jda.api.interactions.components.buttons.Button;
+import net.dv8tion.jda.api.components.MessageTopLevelComponent;
+import net.dv8tion.jda.api.components.actionrow.ActionRow;
+import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.managers.AudioManager;
 
 import java.util.ArrayList;
@@ -461,7 +461,7 @@ public final class MusicService {
                     .setDescription("👋 음성 채널에서 나왔어요. 또 부르면 바로 갈게요!")
                     .setColor(BotConfig.COLOR_IDLE);
             old.editMessageEmbeds(embed.build())
-                    .setComponents(Collections.<LayoutComponent>emptyList())
+                    .setComponents(Collections.<MessageTopLevelComponent>emptyList())
                     .queue(null, err -> { });
         }
     }

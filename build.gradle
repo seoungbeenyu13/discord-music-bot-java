@@ -15,8 +15,22 @@ repositories {
 }
 
 dependencies {
-    // Discord API (JDA 5 최신 안정판: 5.6.1, 2025-06-08)
-    implementation 'net.dv8tion:JDA:5.6.1'
+    // Discord API (JDA 6 최신 안정판: 6.8.0, 2026-12-15)
+    // JDA 6.3.0 부터 음성 채널 연결에는 DAVE(종단간 암호화) 구현체가 필수입니다.
+    // (2026-03-01 이후 DAVE 없는 연결은 close code 4017 로 거부됨)
+    implementation 'net.dv8tion:JDA:6.8.0'
+
+    // DAVE(디스코드 음성 종단간 암호화) 구현 — libdave-jvm 0.2.1 (KyokoBot/libdave-jvm)
+    // - JDAVE(club.minnced:jdave)는 Java 25 + Linux glibc aarch64/x86-64 전용이라
+    //   안드로이드 bionic(Termux) 에서 libdave.so 가 로드되지 않습니다.
+    // - libdave-jvm 은 JNI 기반(Java 8+)이고 natives-linux-bionic-aarch64 로
+    //   Termux(Galaxy S22+, aarch64) 에서 네이티브로 동작합니다. (2026-12-15 0.2.1 부터)
+    implementation 'moe.kyokobot.libdave:adapter-jda:0.2.1'
+    implementation 'moe.kyokobot.libdave:impl-jni:0.2.1'
+    // 네이티브 libdave 바이너리: Termux(안드로이드 bionic) + 일반 리눅스(glibc) + 개발 PC(x86-64)
+    runtimeOnly 'moe.kyokobot.libdave:natives-linux-bionic-aarch64:0.2.1'
+    runtimeOnly 'moe.kyokobot.libdave:natives-linux-aarch64:0.2.1'
+    runtimeOnly 'moe.kyokobot.libdave:natives-linux-x86-64:0.2.1'
 
     // Lavaplayer (Lavalink 유지보수 포크) 2.2.7 + YouTube 소스 매니저 v2 1.18.2
     implementation 'dev.arbjerg:lavaplayer:2.2.7'

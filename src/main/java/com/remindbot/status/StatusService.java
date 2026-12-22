@@ -359,7 +359,7 @@ public final class StatusService {
         }
 
         String environment = "Java " + System.getProperty("java.version")
-                + " · JDA 5.6.1 · Lavaplayer 2.2.7";
+                + " · JDA 6.8.0 · Lavaplayer 2.2.7 · libdave-jvm 0.2.1";
         embed.addField("환경", environment, false);
         embed.addField("버전", config.versionLabel(), false);
         return embed;
