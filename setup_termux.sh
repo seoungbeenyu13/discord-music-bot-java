@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ☕ Bot UI Java 1.0 (JDA 5 + Lavaplayer) Termux 설치 스크립트
+# ☕ Bot UI Java 10.0 (JDA 5 + Lavaplayer) Termux 설치 스크립트
 #
 # 사용법 (Termux 안에서):
 #   chmod +x setup_termux.sh
@@ -15,7 +15,8 @@ if [ -d "/data/data/com.termux/files/usr" ]; then
   IS_TERMUX=1
 fi
 
-echo "☕ Bot UI Java 1.0 (JDA 5 + Lavaplayer) Termux 설치를 시작합니다..."
+VERSION="$(cat VERSION 2>/dev/null | tr -d '[:space:]' || true)"
+echo "☕ Bot UI Java ${VERSION:-10.0} (JDA 5 + Lavaplayer) Termux 설치를 시작합니다..."
 echo "📂 설치 위치: $SCRIPT_DIR"
 
 if [ "$IS_TERMUX" -eq 1 ]; then
@@ -61,10 +62,17 @@ if ! gradle build -x test --no-daemon --console=plain; then
   echo "❌ Gradle 빌드에 실패했어요. 위 로그를 확인해 주세요."
   exit 1
 fi
-if [ ! -f "build/libs/discord-music-bot-java-1.0-all.jar" ]; then
-  echo "❌ 빌드는 됐지만 build/libs/discord-music-bot-java-1.0-all.jar 파일을 찾지 못했어요."
+JAR=""
+if [ -n "$VERSION" ] && [ -f "build/libs/discord-music-bot-java-${VERSION}-all.jar" ]; then
+  JAR="build/libs/discord-music-bot-java-${VERSION}-all.jar"
+else
+  JAR="$(ls -1t build/libs/discord-music-bot-java-*-all.jar 2>/dev/null | head -n 1 || true)"
+fi
+if [ -z "$JAR" ]; then
+  echo "❌ 빌드는 됐지만 build/libs/discord-music-bot-java-*-all.jar 파일을 찾지 못했어요."
   exit 1
 fi
+echo "✅ 빌드 완료: $JAR"
 
 echo ""
 echo "🔒 termux-wake-lock (백그라운드 종료 방지) 설정..."

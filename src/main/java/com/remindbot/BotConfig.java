@@ -13,7 +13,7 @@ import java.time.ZoneId;
  */
 public final class BotConfig {
     public static final String BOT_UI_NAME = "Bot UI";
-    public static final String DEFAULT_VERSION = "1.0";
+    public static final String DEFAULT_VERSION = "10.0";
     public static final int COLOR_PLAYING = 0x5865F2;
     public static final int COLOR_IDLE = 0x95A5A6;
     public static final ZoneId KST = ZoneId.of("Asia/Seoul");
@@ -143,17 +143,17 @@ public final class BotConfig {
         return version;
     }
 
-    /** `Bot UI 1.0` */
+    /** `Bot UI 10.0` */
     public String versionLabel() {
         return BOT_UI_NAME + " " + version;
     }
 
-    /** `𝓑𝓸𝓽 𝓤𝓘 *𝟏.𝟎*` */
+    /** `𝓑𝓸𝓽 𝓤𝓘 *𝟏𝟎.𝟎*` */
     public String brand() {
         return toScriptText(BOT_UI_NAME) + " *" + toBoldDigits(version) + "*";
     }
 
-    /** `환영합니다 𝓑𝓸𝓽 𝓤𝓘 *𝟏.𝟎*` */
+    /** `환영합니다 𝓑𝓸𝓽 𝓤𝓘 *𝟏𝟎.𝟎*` */
     public String greeting() {
         return "환영합니다 " + brand();
     }

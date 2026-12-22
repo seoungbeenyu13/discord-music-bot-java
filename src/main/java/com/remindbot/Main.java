@@ -25,9 +25,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Bot UI Java 1.0 — JDA 5 + Lavaplayer(dev.lavalink.youtube v2) 디스코드 뮤직·유틸리티 봇.
+ * Bot UI Java 10.0 — JDA 5 + Lavaplayer(dev.lavalink.youtube v2) 디스코드 뮤직·유틸리티 봇.
  *
- * 실행: java -Xms256m -Xmx768m -jar build/libs/discord-music-bot-java-1.0-all.jar
+ * 실행: java -Xms256m -Xmx768m -jar build/libs/discord-music-bot-java-10.0-all.jar
  */
 public final class Main {
     private Main() {}

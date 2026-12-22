@@ -1,10 +1,12 @@
-# ☕ Bot UI Java 1.0 — 디스코드 뮤직·유틸리티 봇 (JDA 5 + Lavaplayer)
+# ☕ Bot UI Java 10.0 — 디스코드 뮤직·유틸리티 봇 (JDA 5 + Lavaplayer)
 
-> **`𝓑𝓸𝓽 𝓤𝓘 *𝟏.𝟎*`**
+> **`𝓑𝓸𝓽 𝓤𝓘 *𝟏𝟎.𝟎*`**
 > Termux(안드로이드 폰)에서 도는 **Java 17** 기반 디스코드 노래봇입니다.
 > 기존 Python 판(`seoungbeenyu13/discord-music-bot-termux`)의 기능을 **전부** 옮기고,
 > 오디오 엔진만 **Lavaplayer 2.2.7 + `dev.lavalink.youtube:v2` 1.18.2** 로 바꿔
 > 더 빠르고 안정적인 유튜브 재생을 시험해 볼 수 있게 만든 신규 프로젝트입니다.
+>
+> **버전 규칙**: 기존 Python 판 **Bot UI 9.4** 에서 번호가 이어지며, 대형 자바 전환 업그레이드에 맞춰 **10.0** 으로 시작합니다.
 
 ---
 
@@ -49,7 +51,10 @@ termux-wake-lock
 ```
 
 - `setup_termux.sh` 는 `.env` 가 없으면 `.env.example` 을 복사해 만들고,
-  `gradle build -x test --no-daemon` 으로 `build/libs/discord-music-bot-java-1.0-all.jar` (fat jar) 를 만듭니다.
+  `gradle build -x test --no-daemon` 으로 `build/libs/discord-music-bot-java-10.0-all.jar` (fat jar) 를 만듭니다.
+- `run_termux.sh`·`setup_termux.sh` 는 jar 파일명을 하드코딩하지 않고 `VERSION` 파일의 버전에 맞는
+  `build/libs/discord-music-bot-java-<버전>-all.jar` 를 먼저 찾은 뒤, 없으면 가장 최근 `*-all.jar` 를 사용합니다.
+  나중에 버전을 올려도 스크립트를 고칠 필요가 없습니다.
 - `run_termux.sh` 는 `java -Xms256m -Xmx768m -jar ...` 로 실행하며,
   **`?업데이트` 가 성공해 종료 코드 0 으로 끝나면 자동으로 다시 빌드 → 재시작**합니다.
   (Ctrl+C 또는 비정상 종료 코드에서는 루프를 멈춥니다)
@@ -113,7 +118,7 @@ Java 판은 Python 판보다 RAM 을 더 씁니다. 8GB RAM 기기(S22+) 기준�
 | `?최근업데이트` | `패치노트`, `업데이트내용`, `?최근 업데이트 내용` | 최근 커밋 3개 (`- 제목` + 들여쓴 `사유: ...`) |
 | `?업데이트` | `업뎃`, `update` | **봇 주인 전용** — `git fetch --progress`(진행률 바) → `merge --ff-only` → 재시작 |
 | `?상태` | `핑`, `ping`, `status` | 핑 · 업타임 · 이전 꺼짐 시간 · 음성 연결 · RAM · 저장공간 · 배터리 · 환경 |
-| `?버전` | `version`, `ver` | `𝓑𝓸𝓽 𝓤𝓘 *𝟏.𝟎*` |
+| `?버전` | `version`, `ver` | `𝓑𝓸𝓽 𝓤𝓘 *𝟏𝟎.𝟎*` |
 | `?도움말 [음악\|기능]` | `help`, `h`, `명령어` | **음악 / 기능 탭 버튼**이 달린 도움말 임베드 |
 
 ---
@@ -145,7 +150,7 @@ Java 판은 Python 판보다 RAM 을 더 씁니다. 8GB RAM 기기(S22+) 기준�
 ```
 src/main/java/com/remindbot/
 ├── Main.java                 # .env 로드 · libopus 연결 · JDA 부팅
-├── BotConfig.java            # 설정·Bot UI 1.0 브랜드/환영 문구
+├── BotConfig.java            # 설정·Bot UI 10.0 브랜드/환영 문구
 ├── BotListener.java          # ?명령어 라우팅 · 임베드 · 버튼 상호작용
 ├── util/  Env · Http · Json · Format · Hangul
 ├── music/ MusicService · GuildMusicManager · TrackScheduler · AudioPlayerSendHandler · RepeatMode
@@ -166,7 +171,7 @@ src/main/java/com/remindbot/
 
 ```bash
 gradle build -x test --no-daemon          # 컴파일 + shadowJar
-java -Xms256m -Xmx768m -jar build/libs/discord-music-bot-java-1.0-all.jar
+java -Xms256m -Xmx768m -jar build/libs/discord-music-bot-java-10.0-all.jar
 ./run_termux.sh                           # 자동 재시작 래퍼
 ```
 

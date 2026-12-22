@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
 public final class WikiService {
     public static final String WIKI_SUMMARY_URL = "https://ko.wikipedia.org/api/rest_v1/page/summary/";
     public static final String WIKI_API_URL = "https://ko.wikipedia.org/w/api.php";
-    private static final String WIKI_USER_AGENT = "DiscordMusicBot/1.0";
+    private static final String WIKI_USER_AGENT = "DiscordMusicBot/10.0";
     private static final int WIKI_MAX_EXTRACT_CHARS = 500;
     private static final int WIKI_WIKI_SEARCH_LIMIT = 5;
     public static final String WIKI_NOT_FOUND_MESSAGE = "위키백과에서 문서를 찾지 못했어요.";

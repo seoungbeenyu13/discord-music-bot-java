@@ -6,7 +6,7 @@ plugins {
 }
 
 group = 'com.remindbot'
-version = '1.0'
+version = '10.0'
 
 repositories {
     mavenCentral()
@@ -57,7 +57,7 @@ jar {
 shadowJar {
     archiveBaseName.set('discord-music-bot-java')
     archiveClassifier.set('all')
-    archiveVersion.set('1.0')
+    archiveVersion.set('10.0')
     mergeServiceFiles()
     manifest {
         attributes 'Main-Class': 'com.remindbot.Main'
